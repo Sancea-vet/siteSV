@@ -439,10 +439,16 @@
         }
 
         /* Grille ASV : cartes de largeur fixe et centrées, pour qu'un membre
-           seul ne s'étire pas sur toute la largeur de la page. */
+           seul ne s'étire pas sur toute la largeur de la page. En flex : la
+           dernière rangée incomplète se centre aussi (cinq ASV : 4 + 1). */
         .team-grid-asv {
-            grid-template-columns: repeat(auto-fit, 260px);
+            display: flex;
+            flex-wrap: wrap;
             justify-content: center;
+        }
+        .team-grid-asv > .team-card {
+            flex: 0 0 260px;
+            max-width: 100%;
         }
 
         .team-card {
