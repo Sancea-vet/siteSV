@@ -221,6 +221,23 @@ ${escapeHtml(formData.message).replace(/\n/g, '<br>')}
       }));
     }
 
+    // Le portail de la clinique lit la demande sans relire le mail : une pièce
+    // « refere.json » signée porte les champs tels que saisis et l'empreinte de
+    // chaque pièce jointe (voir refereSigne plus bas). Sans la clé, le mail part
+    // comme avant ; une erreur ici n'empêche jamais l'envoi du mail.
+    if (isReferral && env.REFERE_PORTAIL_CLE) {
+      try {
+        const signe = await refereSigne(formData, env.REFERE_PORTAIL_CLE);
+        resendPayload.attachments = (resendPayload.attachments || []).concat([{
+          filename: 'refere.json',
+          content: signe,
+          encoding: 'base64'
+        }]);
+      } catch (e) {
+        console.error('refere.json non joint :', e && e.message);
+      }
+    }
+
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -265,6 +282,64 @@ export async function onRequestOptions() {
       'Access-Control-Allow-Headers': 'Content-Type'
     }
   });
+}
+
+// ── refere.json : la demande de référé, lisible par le portail ──────────────
+//
+// Contenu (base64 d'un JSON) : {"donnees": "<texte JSON>", "signature": "<hex>"}
+// signature = HMAC-SHA256(REFERE_PORTAIL_CLE, donnees), la même clé que
+// REFERES_SITE_CLE au .env du serveur. Le portail refuse une demande dont la
+// signature ne colle pas, et ne prend une pièce jointe que si son empreinte
+// SHA-256 est dans `pieces` : un mail forgé ou retouché en route ne crée rien.
+const REFERE_CHAMPS = [
+  'vetName', 'vetEmail', 'vetPhone', 'clinicName', 'clinicAddress',
+  'ownerName', 'ownerPhone', 'patientName', 'patientSpecies', 'patientBreed',
+  'patientAge', 'patientSex', 'patientWeight', 'referralReason', 'clinicalHistory',
+  'treatments', 'additionalInfo', 'careType', 'followUp'
+];
+
+async function refereSigne(formData, cle) {
+  const champs = {};
+  for (const k of REFERE_CHAMPS) {
+    champs[k] = formData[k] == null ? '' : String(formData[k]).slice(0, 20000);
+  }
+  const pieces = [];
+  for (const att of (Array.isArray(formData.attachments) ? formData.attachments : [])) {
+    const octets = base64VersOctets(att.content);
+    const empreinte = await crypto.subtle.digest('SHA-256', octets);
+    pieces.push({ nom: String(att.filename).slice(0, 200), octets: octets.length, sha256: hex(empreinte) });
+  }
+  const donnees = JSON.stringify({
+    v: 1,
+    id: crypto.randomUUID(),
+    envoye_le: new Date().toISOString(),
+    consentement: formData.consent === true,
+    champs,
+    pieces
+  });
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(cle),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const signature = hex(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(donnees)));
+  return octetsVersBase64(new TextEncoder().encode(JSON.stringify({ donnees, signature })));
+}
+
+function base64VersOctets(b64) {
+  const brut = atob(String(b64 || ''));
+  const sortie = new Uint8Array(brut.length);
+  for (let i = 0; i < brut.length; i++) sortie[i] = brut.charCodeAt(i);
+  return sortie;
+}
+
+function octetsVersBase64(octets) {
+  let brut = '';
+  for (let i = 0; i < octets.length; i += 0x8000) {
+    brut += String.fromCharCode.apply(null, octets.subarray(i, i + 0x8000));
+  }
+  return btoa(brut);
+}
+
+function hex(tampon) {
+  return [...new Uint8Array(tampon)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
 function escapeHtml(text) {
