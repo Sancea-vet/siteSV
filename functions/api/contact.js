@@ -315,11 +315,21 @@ async function refereSigne(formData, cle) {
     // fonction Pages (10 ms) : l'envoi échouait dès qu'une pièce était jointe.
     // Le navigateur calcule l'empreinte ; le portail la confronte au fichier
     // reçu et écarte la pièce si elle ne correspond pas.
-    const sha = String(att.sha256 || '').toLowerCase();
+    // Secours : une page ouverte avant une mise à jour (ou un navigateur sans
+    // crypto.subtle) n'envoie pas d'empreinte ; on la calcule alors ici, sans
+    // quoi le portail écarte la pièce (« absente du mail »).
+    let sha = String(att.sha256 || '').toLowerCase();
+    if (!/^[0-9a-f]{64}$/.test(sha)) {
+      try {
+        sha = hex(await crypto.subtle.digest('SHA-256', base64VersOctets(att.content)));
+      } catch (e) {
+        sha = '';
+      }
+    }
     pieces.push({
       nom: String(att.filename).slice(0, 200),
       octets: tailleBase64(att.content),
-      sha256: /^[0-9a-f]{64}$/.test(sha) ? sha : ''
+      sha256: sha
     });
   }
   const donnees = JSON.stringify({
@@ -334,6 +344,13 @@ async function refereSigne(formData, cle) {
     { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const signature = hex(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(donnees)));
   return octetsVersBase64(new TextEncoder().encode(JSON.stringify({ donnees, signature })));
+}
+
+function base64VersOctets(b64) {
+  const brut = atob(String(b64 || ''));
+  const sortie = new Uint8Array(brut.length);
+  for (let i = 0; i < brut.length; i++) sortie[i] = brut.charCodeAt(i);
+  return sortie;
 }
 
 function tailleBase64(b64) {
