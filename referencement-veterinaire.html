@@ -443,6 +443,30 @@
     const MAX_TOTAL_BYTES = 20 * 1024 * 1024;  // 20 Mo au total, pour ne pas bloquer l'envoi
 
     let filesQueue = [];
+    // Chaque fichier est lu dès qu'il est choisi, pas au moment de l'envoi :
+    // un fichier pris dans un Drive, un sélecteur Android ou déplacé entre-temps
+    // n'est souvent plus lisible plus tard, et l'échec laissait un bandeau vide.
+    const lectures = new Map();
+
+    function lirePiece(file) {
+        return (async () => {
+            let tampon;
+            try {
+                tampon = await file.arrayBuffer();
+            } catch (e) {
+                throw new Error('Le fichier « ' + file.name + ' » n\'a pas pu être lu par le navigateur'
+                    + (e && e.name ? ' (' + e.name + ')' : '')
+                    + '. S\'il est sur un Drive ou un téléphone, enregistrez-le d\'abord sur l\'appareil, retirez-le puis ajoutez-le de nouveau — ou envoyez le dossier à refere@sanceavet.fr.');
+            }
+            let sha256 = '';
+            try {
+                sha256 = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', tampon)))
+                    .map(o => o.toString(16).padStart(2, '0')).join('');
+            } catch (e) { sha256 = ''; }  // sans empreinte, le portail signale la pièce au lieu de la perdre
+            const content = await readFileAsBase64(new Blob([tampon]));
+            return { filename: file.name, content: content, sha256: sha256 };
+        })();
+    }
 
     dropZone.addEventListener('click', () => fileInput.click());
     dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
@@ -478,6 +502,15 @@
             return;
         }
         filesQueue = filesQueue.concat(newFiles);
+        newFiles.forEach(f => {
+            const lecture = lirePiece(f);
+            lectures.set(f, lecture);
+            lecture.catch(err => {
+                const i = filesQueue.indexOf(f);
+                if (i >= 0) { filesQueue.splice(i, 1); lectures.delete(f); renderFiles(); }
+                alert(err.message);
+            });
+        });
         renderFiles();
     }
 
@@ -498,7 +531,8 @@
         });
         document.querySelectorAll('.file-remove').forEach(btn => {
             btn.addEventListener('click', () => {
-                filesQueue.splice(parseInt(btn.dataset.idx), 1);
+                const [retire] = filesQueue.splice(parseInt(btn.dataset.idx), 1);
+                if (retire) lectures.delete(retire);
                 renderFiles();
             });
         });
@@ -508,7 +542,8 @@
         return new Promise((resolve, reject) => {
             const reader = new FileReader();
             reader.onload = () => resolve(reader.result.split(',')[1]);
-            reader.onerror = reject;
+            reader.onerror = () => reject(new Error('Le fichier « ' + (file.name || 'joint')
+                + ' » n\'a pas pu être lu par le navigateur. Retirez-le puis ajoutez-le de nouveau, ou envoyez le dossier à refere@sanceavet.fr.'));
             reader.readAsDataURL(file);
         });
     }
@@ -574,8 +609,9 @@
 
             const attachments = [];
             for (const file of filesQueue) {
-                const content = await readFileAsBase64(file);
-                attachments.push({ filename: file.name, content: content });
+                // Empreinte calculée dans le navigateur : la fonction du site n'a
+                // pas le temps de calcul pour la faire sur plusieurs Mo.
+                attachments.push(await (lectures.get(file) || lirePiece(file)));
             }
 
             const payload = {
@@ -634,6 +670,7 @@
             successMsg.classList.add('show');
             form.reset();
             filesQueue = [];
+            lectures.clear();
             renderFiles();
             setTimeout(() => {
                 window.location.href = 'confirmation-referencement.html';
@@ -647,7 +684,9 @@
             } else if (err instanceof TypeError) {
                 errorText.textContent = "Impossible de joindre le serveur d'envoi. Vérifiez votre connexion et réessayez — ou envoyez le dossier à refere@sanceavet.fr.";
             } else {
-                errorText.textContent = err.message;
+                // Une erreur sans texte laissait le bandeau rouge vide.
+                errorText.textContent = (err && err.message)
+                    || "L'envoi a échoué pour une raison inconnue. Réessayez ou envoyez le dossier à refere@sanceavet.fr.";
             }
             errorMsg.classList.add('show');
             errorMsg.scrollIntoView({ behavior: 'smooth', block: 'center' });

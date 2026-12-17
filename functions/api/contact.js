@@ -248,7 +248,13 @@ ${escapeHtml(formData.message).replace(/\n/g, '<br>')}
     });
 
     if (!res.ok) {
-      const err = await res.text();
+      // Le texte brut de Resend (JSON en anglais) s'affichait tel quel dans le
+      // bandeau : on en tire un message lisible, détail entre parenthèses.
+      const brut = await res.text();
+      let detail = '';
+      try { detail = (JSON.parse(brut) || {}).message || ''; } catch (e) { detail = ''; }
+      console.error('Resend', res.status, brut.slice(0, 500));
+      const err = `L'e-mail n'a pas pu être envoyé (erreur ${res.status}${detail ? ' : ' + String(detail).slice(0, 200) : ''}). Réessayez ou envoyez le dossier à ${toEmail}.`;
       return new Response(JSON.stringify({ error: err }), {
         status: 502,
         headers: { 'Content-Type': 'application/json', ...corsHeaders }
@@ -305,9 +311,16 @@ async function refereSigne(formData, cle) {
   }
   const pieces = [];
   for (const att of (Array.isArray(formData.attachments) ? formData.attachments : [])) {
-    const octets = base64VersOctets(att.content);
-    const empreinte = await crypto.subtle.digest('SHA-256', octets);
-    pieces.push({ nom: String(att.filename).slice(0, 200), octets: octets.length, sha256: hex(empreinte) });
+    // Décoder et hacher ici plusieurs Mo dépassait le temps de calcul d'une
+    // fonction Pages (10 ms) : l'envoi échouait dès qu'une pièce était jointe.
+    // Le navigateur calcule l'empreinte ; le portail la confronte au fichier
+    // reçu et écarte la pièce si elle ne correspond pas.
+    const sha = String(att.sha256 || '').toLowerCase();
+    pieces.push({
+      nom: String(att.filename).slice(0, 200),
+      octets: tailleBase64(att.content),
+      sha256: /^[0-9a-f]{64}$/.test(sha) ? sha : ''
+    });
   }
   const donnees = JSON.stringify({
     v: 1,
@@ -323,11 +336,10 @@ async function refereSigne(formData, cle) {
   return octetsVersBase64(new TextEncoder().encode(JSON.stringify({ donnees, signature })));
 }
 
-function base64VersOctets(b64) {
-  const brut = atob(String(b64 || ''));
-  const sortie = new Uint8Array(brut.length);
-  for (let i = 0; i < brut.length; i++) sortie[i] = brut.charCodeAt(i);
-  return sortie;
+function tailleBase64(b64) {
+  const s = String(b64 || '');
+  const bourrage = s.endsWith('==') ? 2 : (s.endsWith('=') ? 1 : 0);
+  return Math.max(0, Math.floor((s.length * 3) / 4) - bourrage);
 }
 
 function octetsVersBase64(octets) {
