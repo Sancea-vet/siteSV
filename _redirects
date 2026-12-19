@@ -1,0 +1,6 @@
+# Le blog est retiré le 19/12/2026 (plus rien de publié depuis août, CMS
+# abandonné) : ses adresses, encore connues des moteurs et des partages sur
+# les réseaux, mènent à l'accueil plutôt qu'à une page d'erreur.
+/blog       /  301
+/blog.html  /  301
+/blog/*     /  301
