@@ -489,23 +489,11 @@
         </div>
     </div>
 
-    <!-- Blog / Actualités -->
+    <!-- Réseaux sociaux. La section gardait les articles du blog (masqués
+         le 20/10/2026, retirés avec le blog le 19/12/2026) : seul reste ce
+         bloc, avec la classe et l'ancre d'origine pour la mise en page. -->
     <section class="blog" id="actualites">
         <div class="container">
-            <!-- Articles masqués le 20/10/2026 (plus rien de publié depuis août) :
-                 retirer l'attribut hidden pour les réafficher. Le bloc réseaux
-                 sociaux ci-dessous reste visible. -->
-            <div hidden>
-            <div class="section-header fade-in">
-                <h2>Actualités & Conseils</h2>
-                <p>Découvrez nos derniers articles, conseils santé et actualités de la clinique</p>
-            </div>
-            <div class="blog-grid" id="blogGrid"></div>
-            <div class="fade-in" id="voirTousBtn" style="text-align:center; margin-top:2.5rem;">
-                <a href="/blog" class="btn btn-secondary btn-on-light">Voir tous les articles →</a>
-            </div>
-            </div>
-
             <div class="social-follow fade-in">
                 <p>Suivez le quotidien de la clinique sur nos réseaux sociaux</p>
                 <div class="social-links">
@@ -715,44 +703,12 @@
         </div>
         <div class="footer-bottom">
             <p>© 2026 Sancéa Vet. Tous droits réservés.</p>
-            <div class="page-link-bar" aria-label="Accès rapides internes">
-                <a href="admin/" class="page-link" aria-label="Aller à l'administration">
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                        <path d="M12 2 3 7v10l9 5 9-5V7l-9-5Zm0 2.18 6.5 3.62v7.4L12 19.82 5.5 15.2V7.8L12 4.18Zm-1 3.62v5.4h2V6.8h-2Zm0 7v2h2v-2h-2Z"/>
-                    </svg>
-                </a>
-                <a href="gestion.html" class="page-link" aria-label="Aller à la gestion">
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                        <path d="M12 3 4 7v10l8 4 8-4V7l-8-4Zm0 2.1 5.5 2.75v7.3L12 18.9l-5.5-2.75V7.85L12 5.1ZM10 9h4v2h-4V9Zm0 4h4v2h-4v-2Z"/>
-                    </svg>
-                </a>
-            </div>
         </div>
     </footer>
 
     <script src="assets/js/forms-status.js?v=20260825"></script>
     <script src="assets/js/contact.js?v=20260831"></script>
     <script src="assets/js/main.js?v=20261007"></script>
-    <script src="assets/js/blog.js?v=20260825"></script>
    
-    <div id="articleModal" class="modal-overlay" onclick="closeArticleModal(event)">
-    <div class="modal-content modal-large">
-        <button class="modal-close" onclick="closeArticleModal({target:this.parentNode.parentNode,currentTarget:this.parentNode.parentNode})">✕</button>
-        <div class="article-modal-img-wrapper">
-            <img id="articleModalImg" src="" alt="">
-        </div>
-        <div class="modal-body">
-            <div class="blog-meta" style="margin-bottom:0.5rem;">
-                <span class="category" id="articleModalCategory"></span>
-                <span id="articleModalDate"></span>
-            </div>
-            <h2 id="articleModalTitle" style="margin:0.5rem 0 1rem;font-size:1.6rem;line-height:1.3;"></h2>
-            <p id="articleModalExcerpt" style="font-style:italic;color:#555;margin-bottom:1.5rem;padding-bottom:1.5rem;border-bottom:1px solid #eee;"></p>
-            <div id="articleModalBody" style="font-size:1rem;line-height:1.8;color:#333;"></div>
-            <p id="articleModalReadTime" style="margin-top:1.5rem;font-size:0.85rem;color:#999;"></p>
-            <div id="articleModalShare"></div>
-        </div>
-    </div>
-</div> 
 </body>
 </html>
